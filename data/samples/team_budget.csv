@@ -1,0 +1,9 @@
+category,item,quarter,planned_eur,spent_eur,owner
+Equipment,Laptops,Q1,12000,11450,IT
+Equipment,Monitors,Q1,3000,3200,IT
+Training,Online courses,Q1,2500,1900,HR
+Training,Conference tickets,Q2,6000,4800,HR
+Travel,Team offsite,Q2,8000,8650,Operations
+Software,Design tools,Q1,1800,1800,Design
+Software,Project management licences,Q2,2400,2400,Operations
+Wellbeing,Desk chair allowance,Q2,4500,2100,HR

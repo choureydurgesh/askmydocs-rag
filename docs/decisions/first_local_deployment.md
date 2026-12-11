@@ -1,19 +1,19 @@
-# ADR 0002: Fully Local Deployment Stack
+# ADR 0002: Fully local deployment stack
 
 ## Status
 Accepted
 
 ## Context
-BelastingBuddy handles sensitive financial and personal query context. To protect user privacy, minimize operations/hosting cost, and make development simple, we need a deployment stack that can run offline.
+People use AskMyDocs with private documents such as contracts, statements and work files. To protect that data, keep running costs at zero and keep development simple, the whole stack must run on the user's machine and work offline.
 
 ## Decision
-Deploy the entire prototype stack locally using:
-1. **Ollama**: To serve open source LLMs (specifically `qwen2.5-coder:1.5b`) on the local CPU/GPU.
-2. **ChromaDB**: As an embedded, persistent file-based vector database stored in [vectorstore/](file:///Users/durgeshchourey/Documents/rag-project/belastingbuddy-rag/vectorstore/).
-3. **FastAPI**: As a local backend API server.
+Run everything locally:
+1. **Ollama** serves the chat model (`qwen2.5:3b` by default) and the embedding model (`nomic-embed-text`).
+2. **Chroma** is the embedded, file-based vector database, stored in `vectorstore/`.
+3. **FastAPI** serves the API and the chat page.
 
 ## Consequences
-* **Privacy**: Sensitive tax queries never leave the user's local machine.
-* **Cost**: $0 operational cost for hosting vector databases and LLM APIs.
-* **Offline Capable**: The application runs without an internet connection once model files are downloaded.
-* **Resource Limits**: The performance and speed of answers depend on the local machine's specs.
+* **Privacy**: Documents, questions and answers never leave the user's machine.
+* **Cost**: No hosting or API fees.
+* **Offline**: Works without an internet connection once the models are downloaded.
+* **Resource limits**: Answer speed and quality depend on the machine; larger models need more memory.

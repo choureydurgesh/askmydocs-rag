@@ -1,21 +1,19 @@
-# ADR 0003: Generalize from Dutch tax guidance to any documents (AskMyDocs)
+# ADR 0003: Support any common document type
 
 # Status
 Accepted
 
 # Context
-The v1 prototype answered Dutch tax questions from three bundled text files. The goal changed to a
-general assistant: upload any document (PDF, Word, spreadsheets, text) and chat about it.
+The first prototype only indexed a few bundled text files, using a small coding model and Chroma's default embeddings. Users need to upload their own files in common formats and chat about them.
 
 # Decision
-- Keep the local stack (FastAPI, Chroma, Ollama) so documents never leave the machine.
-- Add per-format loaders that keep page, heading or sheet locations for citations.
-- Use Ollama embeddings (`nomic-embed-text`) instead of Chroma's default model, with one collection per embedding model.
-- Replace the coding model (`qwen2.5-coder:1.5b`) with a general instruction model (`qwen2.5:3b` by default).
-- Serve a plain HTML/JS chat page from FastAPI instead of depending on Open WebUI.
+- Add per-format loaders (PDF, Word, Excel, CSV, HTML, Markdown, text) that keep page, heading or sheet locations for citations.
+- Use Ollama embeddings (`nomic-embed-text`), with one Chroma collection per embedding model.
+- Use a general instruction model (`qwen2.5:3b` by default) instead of a coding model.
+- Serve a plain HTML/JS chat page from FastAPI.
 - Identify documents by file name and content hash, so re-uploading a changed file replaces its chunks.
 
 # Consequences
-- The tax notes become sample documents in `data/samples/`; the prompt is no longer tax-specific.
-- Existing `vectorstore/` contents are not reused; documents must be ingested again.
-- Scanned PDFs and legacy `.doc` files are not supported yet (they need OCR or conversion).
+- The prompt is generic: answer only from the numbered sources and cite them.
+- Changing the embedding model needs a re-index (`scripts/ingest.py --reindex`).
+- Scanned PDFs and legacy `.doc` files are not supported yet.

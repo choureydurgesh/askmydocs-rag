@@ -1,6 +1,6 @@
 # Security and Risks – AskMyDocs
 
-AskMyDocs is used with personal and work documents (contracts, payslips, tax letters, reports), so privacy and answer correctness are the main concerns.
+AskMyDocs is used with personal and work documents (contracts, payslips, bank statements, reports), so privacy and answer correctness are the main concerns.
 
 ## Security posture
 
