@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Document Chat</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <header class="brand">
+      <h1>Document Chat</h1>
+      <span id="status" class="status" title="Model status">Checking…</span>
+    </header>
+
+    <label id="dropzone" class="dropzone" for="file-input">
+      <input id="file-input" type="file" multiple hidden>
+      <strong>Drop files here</strong>
+      <span>or click to choose</span>
+      <small id="formats"></small>
+    </label>
+    <ul id="uploads" class="uploads" aria-live="polite"></ul>
+
+    <section class="docs">
+      <div class="docs-head">
+        <h2>Documents <span id="doc-count" class="muted"></span></h2>
+        <button id="select-all" class="link" type="button">Use all</button>
+      </div>
+      <p id="scope-hint" class="muted small">Tick documents to limit answers to them. With none ticked, all are searched.</p>
+      <ul id="doc-list" class="doc-list"></ul>
+      <p id="doc-empty" class="muted small">No documents yet.</p>
+    </section>
+  </aside>
+
+  <main class="chat">
+    <div class="chat-head">
+      <span id="scope" class="muted small">Searching all documents</span>
+      <button id="new-chat" class="ghost" type="button">New chat</button>
+    </div>
+    <div id="messages" class="messages">
+      <div id="welcome" class="welcome">
+        <h2>Ask anything about your documents</h2>
+        <p>Upload PDFs, Word files, spreadsheets, text or web pages on the left, then ask a question.
+           Answers come only from your files and cite the passages they use.</p>
+      </div>
+    </div>
+    <form id="composer" class="composer">
+      <textarea id="question" rows="1" placeholder="Ask a question about your documents…" required></textarea>
+      <button id="send" type="submit">Send</button>
+      <button id="stop" type="button" class="ghost" hidden>Stop</button>
+    </form>
+  </main>
+
+  <template id="doc-item">
+    <li class="doc">
+      <label><input type="checkbox"><span class="doc-name"></span></label>
+      <span class="doc-meta muted small"></span>
+      <a class="icon" title="Download original" download>↓</a>
+      <button class="icon danger" type="button" title="Delete">✕</button>
+    </li>
+  </template>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

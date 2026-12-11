@@ -3,3 +3,12 @@ __pycache__/
 *.pyc
 .DS_Store
 .cache/
+.pytest_cache/
+.env
+
+# Local data: the vector database and uploaded originals stay on your machine.
+vectorstore/
+data/uploads/
+
+# Open WebUI secret
+.webui_secret_key

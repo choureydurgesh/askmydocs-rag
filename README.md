@@ -1,101 +1,123 @@
-# BelastingBuddy – Local RAG System
+# Document Chat – local RAG over your own files
 
-BelastingBuddy is a local retrieval-augmented generation (RAG) assistant for Dutch income tax filing guidance. It helps users understand filing steps, required documents, deadlines, and migration-year cases using trusted knowledge sources.
+Upload PDFs, Word documents, spreadsheets, text or web pages, then ask questions about them in a chat.
+Answers come only from your files, cite the passages they use, and everything runs on your machine:
+FastAPI for the server and chat page, Chroma for the vector index, and Ollama for embeddings and the LLM.
+
+The project started as BelastingBuddy, a Dutch tax filing assistant. Those tax notes are kept in
+`data/samples/` as example documents.
 
 ---
 
-## 🛠️ Prerequisites
+## Prerequisites
 
-To run this project locally, you need:
 1. **Python 3.11+**
-2. **Ollama** installed on your machine.
-3. **Ollama Model**: Pull the 1.5B parameter code model:
+2. **[Ollama](https://ollama.com)**, running (`ollama serve`), with a chat model and an embedding model:
    ```bash
-   ollama pull qwen2.5-coder:1.5b
+   ollama pull qwen2.5:3b          # chat model (use qwen2.5:7b if your machine can run it)
+   ollama pull nomic-embed-text    # embedding model
    ```
 
----
+## Quick start
 
-## 🚀 Quick Start Guide
-
-### 1. Setup Environment & Dependencies
-Clone this repository, navigate to the project directory, set up your Python virtual environment, and install dependencies:
 ```bash
-# Create and activate virtual environment
 python3 -m venv .venv
 source .venv/bin/activate
+pip install -r requirements.txt
 
-# Install ingestion & database requirements
-pip install -r scripts/requirements.txt
-```
-
-### 2. Ingest Source Documents
-Drop any plain text (`*.txt`) or PDF (`*.pdf`) files with Dutch tax regulations into the [data/raw/](file:///Users/durgeshchourey/Documents/rag-project/belastingbuddy-rag/data/raw/) folder. Then run the ingestion script to chunk, embed, and index them into the local Chroma vector database:
-```bash
-python scripts/ingest.py
-```
-
-### 3. Query the System via CLI
-Verify document chunk retrieval or run the full RAG generation pipeline from your terminal:
-
-* **Test document chunk retrieval only:**
-  ```bash
-  python scripts/query.py "What is the M-form?"
-  ```
-* **Test full grounded question answering (via Ollama):**
-  ```bash
-  python scripts/ask.py "What is the M-form?"
-  ```
-
----
-
-## 🌐 Running the FastAPI Web Server
-
-You can run the backend API server locally to power a custom frontend or integration:
-
-```bash
-# Start the server
 uvicorn app.main:app --reload
 ```
-* **Swagger Interactive Docs**: Open [http://localhost:8000/docs](http://localhost:8000/docs) in your browser.
-* **Test the RAG endpoint via Curl**:
-  ```bash
-  curl -X POST "http://localhost:8000/ask" \
-       -H "Content-Type: application/json" \
-       -d '{"question": "What is the M-form?"}'
-  ```
 
----
+Open <http://localhost:8000>, drop files on the left, and ask a question.
 
-## 🧪 Running Automated Tests
+* Tick documents in the list to limit answers to them; with none ticked, all documents are searched.
+* Citation numbers like **[1]** in an answer open the matching passage underneath.
+* Uploading a file with the same name again replaces the old version. Identical files are skipped.
+* Follow-up questions use the conversation so far. **New chat** clears it.
 
-To install test runner tools and execute the unit and integration tests (validating chunking functions, endpoints, and mocking DB/Ollama operations):
+### Supported files
+
+| Format | Notes |
+| --- | --- |
+| `.pdf` | Text layer only; scanned PDFs need OCR first. Citations show the page. |
+| `.docx` | Paragraphs and tables. Citations show the nearest heading. |
+| `.xlsx`, `.csv` | Each row becomes `column: value` text. Citations show sheet and rows. |
+| `.txt`, `.md`, `.rst`, `.json` | Plain text. |
+| `.html`, `.htm` | Visible text; scripts and styles are dropped. |
+
+Uploads are limited to 50 MB per file (`RAG_MAX_UPLOAD_MB`).
+
+## Command line
 
 ```bash
-# Install test tools
-pip install pytest
+python scripts/ingest.py                      # index the sample documents in data/samples
+python scripts/ingest.py ~/Documents/reports  # index every supported file in a folder
+python scripts/ingest.py --reindex            # re-embed all uploads, e.g. after changing the embedding model
 
-# Run the test suite
-pytest tests/
+python scripts/ask.py "When is the M-form due?"
+python scripts/ask.py --sources-only "When is the M-form due?"   # show retrieved passages, skip the LLM
 ```
 
----
+## Configuration
 
-## 📁 Repository Structure
+Set any of these environment variables (defaults in brackets):
+
+| Variable | Purpose |
+| --- | --- |
+| `RAG_CHAT_MODEL` [`qwen2.5:3b`] | Ollama model that writes answers |
+| `RAG_EMBED_MODEL` [`nomic-embed-text`] | Ollama model for embeddings. Each embedding model gets its own index, so run `ingest.py --reindex` after changing it. |
+| `OLLAMA_URL` [`http://localhost:11434`] | Where Ollama runs |
+| `RAG_TOP_K` [`5`] | Passages retrieved per question |
+| `RAG_CHUNK_SIZE` / `RAG_CHUNK_OVERLAP` [`900` / `150`] | Chunk length and overlap, in characters |
+| `RAG_HISTORY_TURNS` [`6`] | Previous question/answer pairs sent to the model |
+| `RAG_DATA_DIR` / `RAG_DB_DIR` [`data/`, `vectorstore/`] | Where uploads and the index are stored |
+
+## API
+
+Interactive docs are at <http://localhost:8000/docs>.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/documents` | Upload one or more files (`multipart/form-data`, field `files`) |
+| `GET /api/documents` | List documents |
+| `DELETE /api/documents/{doc_id}` | Remove a document and its passages |
+| `GET /api/documents/{doc_id}/file` | Download the original |
+| `POST /api/chat` | Ask a question. Body: `question`, optional `history`, `doc_ids`, `top_k`, `stream`. Streams NDJSON events (`sources`, `token`, `done`, `error`), or returns `{answer, sources}` with `"stream": false`. |
+| `GET /health` | Counts, models and whether Ollama is reachable |
+
+```bash
+curl -F "files=@report.pdf" http://localhost:8000/api/documents
+curl -X POST http://localhost:8000/api/chat -H "Content-Type: application/json" \
+     -d '{"question": "Summarise the report", "stream": false}'
+```
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests use a fake embedder and LLM, so they need neither Ollama nor network access, and they never
+touch your own index. GitHub Actions runs them on every pull request.
+
+## Repository layout
 
 ```text
-belastingbuddy-rag/
-├── app/
-│   └── main.py                 # FastAPI API Server (endpoints /, /health, /ask)
-├── data/
-│   └── raw/                    # Raw tax guidelines (TXT and PDF files)
-├── docs/                       # Architecture, PRD, security plans, test plans
-├── scripts/
-│   ├── ingest.py               # Document parsing & ingestion logic
-│   ├── query.py                # Chroma DB document search tool
-│   ├── ask.py                  # CLI grounded RAG client
-│   └── requirements.txt        # Backend dependencies
-├── tests/                      # Automated test suite (pytest)
-├── vectorstore/                # Local Chroma database persistence directory
-└── pytest.ini                  # Pytest environment path configuration
+app/
+  main.py        FastAPI app: upload, documents, chat endpoints, serves the chat page
+  config.py      Settings (all overridable by environment variables)
+  loaders.py     File → text sections (PDF, Word, Excel, CSV, HTML, text)
+  chunking.py    Sentence-aware chunking with overlap
+  store.py       Chroma index + stored originals; add, replace, delete, search
+  ollama.py      Ollama client for embeddings and streaming chat
+  rag.py         Retrieval query, prompt and answer generation
+  static/        Chat page (HTML, CSS, JS; no build step)
+scripts/         ingest.py and ask.py command-line tools
+data/samples/    Example documents
+docs/            Architecture, requirements, decisions
+tests/           pytest suite
 ```
+
+`vectorstore/` and `data/uploads/` hold your index and uploaded files. They are created on first run
+and are ignored by git.

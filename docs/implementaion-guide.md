@@ -1,5 +1,7 @@
 # BelastingBuddy Local RAG Implementation Guide
 
+> **Note:** This guide describes the first, tax-only prototype that used Open WebUI. For the current app, see the README and `docs/architecture.md`.
+
 ## Goal
 
 The first goal is to get local chat working, then connect Dutch tax documents after that. Open WebUI is a good first UI because it is designed to run locally and connect to Ollama before moving to a custom frontend.

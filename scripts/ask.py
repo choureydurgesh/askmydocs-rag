@@ -1,76 +1,54 @@
+"""Ask a question about the indexed documents from the terminal.
+
+    python scripts/ask.py "What is the M-form?"
+    python scripts/ask.py --sources-only "What is the M-form?"   # show retrieved chunks, skip the LLM
+"""
+from __future__ import annotations
+
+import argparse
 import sys
 from pathlib import Path
-import requests
-import chromadb
 
-BASE = Path(__file__).resolve().parents[1]
-DB_DIR = BASE / "vectorstore"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
-MODEL = "qwen2.5-coder:1.5b"
-COLLECTION_NAME = "belastingbuddy_docs"
+from app.config import get_settings  # noqa: E402
+from app.ollama import OllamaClient, OllamaError  # noqa: E402
+from app.rag import RagService  # noqa: E402
+from app.store import DocumentStore  # noqa: E402
 
-client = chromadb.PersistentClient(path=str(DB_DIR))
-collection = client.get_or_create_collection(name=COLLECTION_NAME)
 
-if collection.count() == 0:
-    print("Collection is empty. Run: python scripts/ingest.py")
-    raise SystemExit(1)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("question", nargs="+")
+    parser.add_argument("--sources-only", action="store_true", help="only print the retrieved chunks")
+    parser.add_argument("-k", "--top-k", type=int, default=None)
+    args = parser.parse_args(argv)
+    question = " ".join(args.question)
 
-question = " ".join(sys.argv[1:]).strip() or "What documents are needed before filing Dutch income tax?"
+    settings = get_settings()
+    llm = OllamaClient(settings)
+    rag = RagService(settings, DocumentStore(settings, llm), llm)
+    try:
+        if args.sources_only:
+            hits = rag.retrieve(question, [], None, args.top_k)
+        else:
+            hits, stream = rag.answer_stream(question, top_k=args.top_k)
+            print("\nANSWER:\n")
+            for piece in stream:
+                print(piece, end="", flush=True)
+            print()
+    except OllamaError as exc:
+        print(exc)
+        return 2
 
-results = collection.query(
-    query_texts=[question],
-    n_results=3,
-    include=["documents", "metadatas"]
-)
+    print("\nSOURCES:")
+    for number, hit in enumerate(hits, start=1):
+        where = f", {hit.location}" if hit.location else ""
+        print(f"[{number}] {hit.filename}{where}  (score {hit.score})")
+        if args.sources_only:
+            print("    " + hit.text.replace("\n", "\n    ") + "\n")
+    return 0
 
-docs = results["documents"][0]
-metas = results["metadatas"][0]
 
-context_blocks = []
-sources = []
-
-for i, (doc, meta) in enumerate(zip(docs, metas), start=1):
-    source = f"{meta['source_file']}#chunk-{meta['chunk_index']}"
-    sources.append(source)
-    context_blocks.append(f"[Source {i}: {source}]\n{doc}")
-
-context_text = "\n\n".join(context_blocks)
-
-prompt = f"""
-You are BelastingBuddy, a Dutch tax filing guidance assistant.
-
-Answer the user's question using ONLY the context below.
-If the answer is not in the context, say:
-"I could not find that in the approved sources."
-
-Keep the answer short, clear, and practical.
-At the end, add a line starting with 'Sources:' and list the source names.
-
-Context:
-{context_text}
-
-User question:
-{question}
-""".strip()
-
-payload = {
-    "model": MODEL,
-    "prompt": prompt,
-    "stream": False,
-    "options": {
-        "temperature": 0.2,
-        "num_predict": 250
-    }
-}
-
-response = requests.post(OLLAMA_URL, json=payload, timeout=120)
-response.raise_for_status()
-data = response.json()
-
-print("\nQUESTION:\n", question)
-print("\nANSWER:\n", data["response"].strip())
-print("\nRETRIEVED SOURCES:")
-for s in sources:
-    print("-", s)
+if __name__ == "__main__":
+    raise SystemExit(main())
