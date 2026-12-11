@@ -1,5 +1,7 @@
 # BelastingBuddy – Product Requirements Document
 
+> **Note:** This is the original requirements document for BelastingBuddy, the Dutch tax prototype that became AskMyDocs. AskMyDocs keeps its goals (grounded, cited, local answers) but works with any documents. See the README.
+
 #1. Overview
 BelastingBuddy is an AI assistant that helps users understand Dutch income tax filing requirements and workflows through grounded question answering.
 

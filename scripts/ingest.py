@@ -1,67 +1,55 @@
+"""Add documents from a folder to the index, or rebuild the index from earlier uploads.
+
+    python scripts/ingest.py                    # ingest data/samples
+    python scripts/ingest.py path/to/folder     # ingest every supported file in a folder (recursively)
+    python scripts/ingest.py --reindex          # re-embed everything in data/uploads (e.g. after changing models)
+"""
+from __future__ import annotations
+
+import argparse
+import sys
 from pathlib import Path
-import chromadb
-from pypdf import PdfReader
 
-BASE = Path(__file__).resolve().parents[1]
-RAW_DIR = BASE / "data" / "raw"
-DB_DIR = BASE / "vectorstore"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-client = chromadb.PersistentClient(path=str(DB_DIR))
-collection = client.get_or_create_collection(name="belastingbuddy_docs")
+from app.config import BASE_DIR, get_settings  # noqa: E402
+from app.loaders import SUPPORTED_EXTENSIONS  # noqa: E402
+from app.ollama import OllamaClient, OllamaError  # noqa: E402
+from app.store import DocumentStore  # noqa: E402
 
-def chunk_text(text, chunk_size=220, overlap=40):
-    chunks = []
-    start = 0
-    while start < len(text):
-        end = min(len(text), start + chunk_size)
-        chunks.append(text[start:end].strip())
-        if end == len(text):
-            break
-        start = max(0, end - overlap)
-    return [c for c in chunks if c]
 
-def extract_text_from_pdf(pdf_path: Path) -> str:
-    reader = PdfReader(pdf_path)
-    text_parts = []
-    for page in reader.pages:
-        extracted = page.extract_text()
-        if extracted:
-            text_parts.append(extracted)
-    return "\n".join(text_parts).strip()
+def find_files(folder: Path) -> list[Path]:
+    return sorted(p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in SUPPORTED_EXTENSIONS)
 
-ids, docs, metas = [], [], []
 
-# Scan for both TXT and PDF files in the raw data directory
-files = sorted(list(RAW_DIR.glob("*.txt")) + list(RAW_DIR.glob("*.pdf")))
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("folder", nargs="?", default=str(BASE_DIR / "data" / "samples"))
+    parser.add_argument("--reindex", action="store_true", help="re-ingest the originals in data/uploads")
+    args = parser.parse_args(argv)
 
-for path in files:
-    if path.suffix == ".txt":
-        text = path.read_text(encoding="utf-8").strip()
-    elif path.suffix == ".pdf":
-        text = extract_text_from_pdf(path)
-    else:
-        continue
+    settings = get_settings()
+    store = DocumentStore(settings, OllamaClient(settings))
+    folder = settings.uploads_dir if args.reindex else Path(args.folder)
+    files = find_files(folder)
+    if not files:
+        print(f"No supported files found in {folder}")
+        return 1
 
-    for i, chunk in enumerate(chunk_text(text)):
-        ids.append(f"{path.stem}-{i}")
-        docs.append(chunk)
-        metas.append({
-            "source_file": path.name,
-            "chunk_index": i,
-            "topic": path.stem
-        })
+    failures = 0
+    for path in files:
+        try:
+            info = store.add_document(path.name, path.read_bytes())
+            print(f"{info.status:>9}  {info.filename}  ({info.chunks} chunks)")
+        except OllamaError as exc:
+            print(f"Stopped: {exc}")
+            return 2
+        except Exception as exc:  # keep going with the other files
+            failures += 1
+            print(f"   failed  {path.name}: {exc}")
+    print(f"\n{len(store.list_documents())} documents, {store.count_chunks()} chunks in the index.")
+    return 1 if failures else 0
 
-if ids:
-    existing = set(collection.get(include=[]).get("ids", []))
-    new_ids, new_docs, new_metas = [], [], []
-    for i, d, m in zip(ids, docs, metas):
-        if i not in existing:
-            new_ids.append(i)
-            new_docs.append(d)
-            new_metas.append(m)
 
-    if new_ids:
-        collection.add(ids=new_ids, documents=new_docs, metadatas=new_metas)
-
-print(f"Collection count: {collection.count()}")
-
+if __name__ == "__main__":
+    raise SystemExit(main())
