@@ -1,4 +1,4 @@
-// Document Chat front end: upload, document list, and a streaming chat.
+// AskMyDocs front end: upload, document list, and a streaming chat.
 "use strict";
 
 const $ = (id) => document.getElementById(id);

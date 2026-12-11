@@ -1,6 +1,6 @@
-# Architecture
+# Architecture – AskMyDocs
 
-Document Chat is a local retrieval-augmented generation (RAG) app. Everything runs on the user's machine.
+AskMyDocs is a local retrieval-augmented generation (RAG) app. Everything runs on the user's machine.
 
 ```mermaid
 graph TD

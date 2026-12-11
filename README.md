@@ -1,4 +1,4 @@
-# Document Chat – local RAG over your own files
+# AskMyDocs – local RAG over your own files
 
 Upload PDFs, Word documents, spreadsheets, text or web pages, then ask questions about them in a chat.
 Answers come only from your files, cite the passages they use, and everything runs on your machine:

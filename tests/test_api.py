@@ -22,7 +22,7 @@ def events(response):
 
 
 def test_index_page_and_health(client):
-    assert "Document Chat" in client.get("/").text
+    assert "AskMyDocs" in client.get("/").text
     health = client.get("/health").json()
     assert health["status"] == "ok"
     assert ".docx" in health["supported_extensions"]

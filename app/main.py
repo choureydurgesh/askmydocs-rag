@@ -48,7 +48,7 @@ def create_app(settings: Settings | None = None, store: DocumentStore | None = N
         app.state.rag = RagService(settings, app.state.store, client)
         yield
 
-    app = FastAPI(title="Document Chat (RAG)", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="AskMyDocs", version="0.2.0", lifespan=lifespan)
 
     def services(request: Request) -> tuple[DocumentStore, RagService, OllamaClient]:
         state = request.app.state
