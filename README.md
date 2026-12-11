@@ -4,9 +4,6 @@ Upload PDFs, Word documents, spreadsheets, text or web pages, then ask questions
 Answers come only from your files, cite the passages they use, and everything runs on your machine:
 FastAPI for the server and chat page, Chroma for the vector index, and Ollama for embeddings and the LLM.
 
-The project started as BelastingBuddy, a Dutch tax filing assistant. Those tax notes are kept in
-`data/samples/` as example documents.
-
 ---
 
 ## Prerequisites
@@ -50,12 +47,12 @@ Uploads are limited to 50 MB per file (`RAG_MAX_UPLOAD_MB`).
 ## Command line
 
 ```bash
-python scripts/ingest.py                      # index the sample documents in data/samples
+python scripts/ingest.py                      # index the sample documents in data/samples (user guide, policy, budget)
 python scripts/ingest.py ~/Documents/reports  # index every supported file in a folder
 python scripts/ingest.py --reindex            # re-embed all uploads, e.g. after changing the embedding model
 
-python scripts/ask.py "When is the M-form due?"
-python scripts/ask.py --sources-only "When is the M-form due?"   # show retrieved passages, skip the LLM
+python scripts/ask.py "How many days can I work remotely?"
+python scripts/ask.py --sources-only "How many days can I work remotely?"   # show retrieved passages, skip the LLM
 ```
 
 ## Configuration

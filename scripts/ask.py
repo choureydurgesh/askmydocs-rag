@@ -1,7 +1,7 @@
 """Ask a question about the indexed documents from the terminal.
 
-    python scripts/ask.py "What is the M-form?"
-    python scripts/ask.py --sources-only "What is the M-form?"   # show retrieved chunks, skip the LLM
+    python scripts/ask.py "What is the remote work policy?"
+    python scripts/ask.py --sources-only "What is the remote work policy?"   # show retrieved chunks, skip the LLM
 """
 from __future__ import annotations
 

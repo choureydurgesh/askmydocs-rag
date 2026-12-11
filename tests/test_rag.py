@@ -7,9 +7,9 @@ def hit(text, filename="a.txt", location=""):
 
 
 def test_follow_up_questions_include_previous_question():
-    history = [Turn("user", "What is the M-form?"), Turn("assistant", "It is a form.")]
-    assert retrieval_query("When is it due?", history) == "What is the M-form?\nWhen is it due?"
-    long_question = "Explain in detail every single deadline that applies to people who moved abroad this year"
+    history = [Turn("user", "What does the warranty cover?"), Turn("assistant", "Manufacturing defects.")]
+    assert retrieval_query("For how long?", history) == "What does the warranty cover?\nFor how long?"
+    long_question = "Explain in detail every single condition that applies to warranty claims made after the first year"
     assert retrieval_query(long_question, history) == long_question
 
 
@@ -31,11 +31,11 @@ def test_history_is_trimmed():
 
 
 def test_answer_uses_documents(settings, store, llm):
-    store.add_document("tax.txt", b"The M-form is filed by 1 July.")
-    answer, hits = RagService(settings, store, llm).answer("When is the M-form filed?")
+    store.add_document("warranty.txt", b"Warranty claims must be filed within 30 days.")
+    answer, hits = RagService(settings, store, llm).answer("When must a warranty claim be filed?")
     assert answer == "The answer is 42 [1]."
-    assert hits[0].filename == "tax.txt"
-    assert "The M-form is filed by 1 July." in llm.messages[-1]["content"]
+    assert hits[0].filename == "warranty.txt"
+    assert "Warranty claims must be filed within 30 days." in llm.messages[-1]["content"]
 
 
 def test_answer_without_documents_skips_llm(settings, store, llm):

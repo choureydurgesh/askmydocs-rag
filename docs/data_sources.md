@@ -4,11 +4,11 @@ AskMyDocs answers from the documents you upload in the chat page, through `POST 
 
 ## Sample documents
 
-`data/samples/` holds the Dutch income tax notes from the original BelastingBuddy prototype. Load them with `python scripts/ingest.py` to try the app:
+`data/samples/` holds a few small example files for trying the app. Load them with `python scripts/ingest.py`:
 
-1. **`m_form.txt`**: when and why to file the M-form (migration year).
-2. **`resident_checklist.txt`**: documents to gather before filing as a resident.
-3. **`tax_deadlines.txt`**: filing deadlines, extensions and the online portal.
+1. **`askmydocs_user_guide.md`**: how to use AskMyDocs. Try "How do I limit answers to one document?"
+2. **`remote_work_policy.txt`**: a fictional company policy. Try "How many days can I work remotely?"
+3. **`team_budget.csv`**: a fictional team budget. Try "Which items went over budget?"
 
 ## Supported formats
 

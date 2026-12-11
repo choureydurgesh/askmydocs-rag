@@ -20,19 +20,19 @@ def test_text_in_legacy_encoding():
 def test_docx_paragraphs_headings_and_tables():
     document = docx.Document()
     document.add_paragraph("Intro paragraph.")
-    document.add_heading("Deadlines", level=1)
-    document.add_paragraph("File before 1 May.")
+    document.add_heading("Pricing", level=1)
+    document.add_paragraph("Prices include VAT.")
     table = document.add_table(rows=2, cols=2)
-    table.cell(0, 0).text, table.cell(0, 1).text = "Form", "Deadline"
-    table.cell(1, 0).text, table.cell(1, 1).text = "M-form", "1 July"
+    table.cell(0, 0).text, table.cell(0, 1).text = "Plan", "Price"
+    table.cell(1, 0).text, table.cell(1, 1).text = "Basic", "10 euros"
     buffer = io.BytesIO()
     document.save(buffer)
 
     sections = load_document("guide.docx", buffer.getvalue())
     assert sections[0].text == "Intro paragraph."
-    assert sections[1].location == "Deadlines"
-    assert "File before 1 May." in sections[1].text
-    assert "M-form | 1 July" in sections[1].text
+    assert sections[1].location == "Pricing"
+    assert "Prices include VAT." in sections[1].text
+    assert "Basic | 10 euros" in sections[1].text
 
 
 def test_pdf_pages_get_page_numbers():

@@ -29,15 +29,15 @@ def test_index_page_and_health(client):
 
 
 def test_upload_list_download_delete(client):
-    response = upload(client, ("tax.txt", b"The M-form is filed by 1 July.", "text/plain"))
+    response = upload(client, ("warranty.txt", b"Warranty claims must be filed within 30 days.", "text/plain"))
     assert response.status_code == 200
     [result] = response.json()["results"]
     assert result["ok"] and result["document"]["status"] == "added"
     doc_id = result["document"]["doc_id"]
 
     [doc] = client.get("/api/documents").json()
-    assert doc["filename"] == "tax.txt"
-    assert client.get(f"/api/documents/{doc_id}/file").content == b"The M-form is filed by 1 July."
+    assert doc["filename"] == "warranty.txt"
+    assert client.get(f"/api/documents/{doc_id}/file").content == b"Warranty claims must be filed within 30 days."
 
     assert client.delete(f"/api/documents/{doc_id}").status_code == 200
     assert client.get("/api/documents").json() == []
@@ -61,27 +61,27 @@ def test_upload_of_only_bad_files_is_400(client):
 
 
 def test_chat_streams_sources_then_tokens(client, llm):
-    upload(client, ("tax.txt", b"The M-form is filed by 1 July.", "text/plain"))
+    upload(client, ("warranty.txt", b"Warranty claims must be filed within 30 days.", "text/plain"))
     response = client.post("/api/chat", json={
-        "question": "When is the M-form due?",
+        "question": "When must a warranty claim be filed?",
         "history": [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}],
     })
     assert response.headers["content-type"].startswith("application/x-ndjson")
     stream = events(response)
     assert stream[0]["type"] == "sources"
-    assert stream[0]["sources"][0]["filename"] == "tax.txt"
+    assert stream[0]["sources"][0]["filename"] == "warranty.txt"
     assert "".join(e["text"] for e in stream if e["type"] == "token").strip() == "The answer is 42 [1]."
     assert stream[-1] == {"type": "done"}
     assert [m["content"] for m in llm.messages[1:3]] == ["Hi", "Hello"]
 
 
 def test_chat_without_streaming(client):
-    upload(client, ("tax.txt", b"The M-form is filed by 1 July.", "text/plain"))
-    body = client.post("/api/chat", json={"question": "M-form?", "stream": False}).json()
+    upload(client, ("warranty.txt", b"Warranty claims must be filed within 30 days.", "text/plain"))
+    body = client.post("/api/chat", json={"question": "Warranty?", "stream": False}).json()
     assert body["answer"] == "The answer is 42 [1]."
-    assert body["sources"][0]["filename"] == "tax.txt"
+    assert body["sources"][0]["filename"] == "warranty.txt"
     # The old endpoint still works.
-    assert client.post("/ask", json={"question": "M-form?"}).json()["answer"] == "The answer is 42 [1]."
+    assert client.post("/ask", json={"question": "Warranty?"}).json()["answer"] == "The answer is 42 [1]."
 
 
 def test_chat_scoped_to_selected_documents(client):
@@ -98,7 +98,7 @@ def test_chat_with_no_documents(client):
 
 
 def test_chat_reports_ollama_errors(client, llm):
-    upload(client, ("tax.txt", b"Some text.", "text/plain"))
+    upload(client, ("warranty.txt", b"Some text.", "text/plain"))
     llm.chat_error = OllamaError("Cannot reach Ollama")
     stream = events(client.post("/api/chat", json={"question": "Some?"}))
     assert stream[-1] == {"type": "error", "message": "Cannot reach Ollama"}
