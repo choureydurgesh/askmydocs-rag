@@ -1,0 +1,22 @@
+{"question": "How many days per week can I work from home?", "expected_file": "remote_work_policy.txt", "expected_text": "three days per week"}
+{"question": "Who is not allowed to work remotely?", "expected_file": "remote_work_policy.txt", "expected_text": "reception and facilities"}
+{"question": "Between which hours do I need to be reachable?", "expected_file": "remote_work_policy.txt", "expected_text": "10:00 and 15:00"}
+{"question": "What equipment does the company give remote workers?", "expected_file": "remote_work_policy.txt", "expected_text": "laptop, a monitor and a headset"}
+{"question": "How much can I claim for a desk chair?", "expected_file": "remote_work_policy.txt", "expected_text": "300 euros"}
+{"question": "How long do I have to submit a receipt for a desk?", "expected_file": "remote_work_policy.txt", "expected_text": "within 30 days of purchase"}
+{"question": "Can I use public Wi-Fi?", "expected_file": "remote_work_policy.txt", "expected_text": "VPN"}
+{"question": "What should I do if my laptop is stolen?", "expected_file": "remote_work_policy.txt", "expected_text": "within 24 hours"}
+{"question": "What is the daily home-working allowance?", "expected_file": "remote_work_policy.txt", "expected_text": "2 euros per remote day"}
+{"question": "How far in advance must I ask my manager for remote work?", "expected_file": "remote_work_policy.txt", "expected_text": "two weeks"}
+{"question": "How often are remote arrangements reviewed?", "expected_file": "remote_work_policy.txt", "expected_text": "every six months"}
+{"question": "How much was spent on laptops in Q1?", "expected_file": "team_budget.csv", "expected_text": "11450"}
+{"question": "Which item went over budget for the team offsite?", "expected_file": "team_budget.csv", "expected_text": "Team offsite"}
+{"question": "Who owns the conference tickets budget?", "expected_file": "team_budget.csv", "expected_text": "Conference tickets"}
+{"question": "What was planned for project management licences?", "expected_file": "team_budget.csv", "expected_text": "Project management licences"}
+{"question": "How much of the desk chair allowance budget was used?", "expected_file": "team_budget.csv", "expected_text": "Desk chair allowance"}
+{"question": "Which file formats can I upload?", "expected_file": "askmydocs_user_guide.md", "expected_text": "Supported formats"}
+{"question": "Can AskMyDocs read scanned PDFs?", "expected_file": "askmydocs_user_guide.md", "expected_text": "Scanned PDFs"}
+{"question": "How do I limit answers to some documents?", "expected_file": "askmydocs_user_guide.md", "expected_text": "tick them in the document list"}
+{"question": "What happens if I upload a file with the same name?", "expected_file": "askmydocs_user_guide.md", "expected_text": "replaces the old one"}
+{"question": "Are my documents sent to an online AI service?", "expected_file": "askmydocs_user_guide.md", "expected_text": "never sent"}
+{"question": "How do I add a new line in my question?", "expected_file": "askmydocs_user_guide.md", "expected_text": "Shift+Enter"}

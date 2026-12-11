@@ -52,7 +52,8 @@ class FakeLLM(FakeEmbedder):
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(data_dir=tmp_path / "data", db_dir=tmp_path / "db", chunk_size=200, chunk_overlap=40)
+    return Settings(data_dir=tmp_path / "data", db_dir=tmp_path / "db", chunk_size=200, chunk_overlap=40,
+                    rerank_model="off")
 
 
 @pytest.fixture
@@ -62,4 +63,4 @@ def llm():
 
 @pytest.fixture
 def store(settings, llm):
-    return DocumentStore(settings, llm)
+    return DocumentStore(settings, llm, reranker=None)

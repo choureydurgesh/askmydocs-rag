@@ -46,6 +46,10 @@ def create_app(settings: Settings | None = None, store: DocumentStore | None = N
         app.state.llm = client
         app.state.store = store or DocumentStore(settings, client)
         app.state.rag = RagService(settings, app.state.store, client)
+        uploads = settings.uploads_dir
+        if app.state.store.count_chunks() == 0 and uploads.is_dir() and any(uploads.iterdir()):
+            log.warning("The index for %s is empty but earlier uploads exist. Run `python scripts/ingest.py "
+                        "--reindex` to index them with this embedding model.", settings.embed_model)
         yield
 
     app = FastAPI(title="AskMyDocs", version="0.2.0", lifespan=lifespan)
@@ -69,6 +73,8 @@ def create_app(settings: Settings | None = None, store: DocumentStore | None = N
             "chunks": store.count_chunks(),
             "chat_model": settings.chat_model,
             "embed_model": settings.embed_model,
+            "hybrid_search": settings.hybrid_search,
+            "reranker": getattr(store.reranker, "model_name", None),
             "ollama": llm.status(),
             "supported_extensions": SUPPORTED_EXTENSIONS,
             "max_upload_mb": settings.max_upload_mb,
