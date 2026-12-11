@@ -1,0 +1,5 @@
+# Optional: cross-encoder reranking of search results (RAG_RERANK_MODEL).
+# Pulls in PyTorch. For a CPU-only machine, install the smaller CPU build of torch first:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+-r requirements.txt
+sentence-transformers>=5.0

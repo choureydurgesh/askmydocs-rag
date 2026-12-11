@@ -26,5 +26,5 @@ AskMyDocs answers from the documents you upload in the chat page, through `POST 
 `app/store.py` (`DocumentStore.add_document`) handles every upload:
 1. Extract text sections with the loader for the file's extension (`app/loaders.py`).
 2. Split each section into sentence-aware chunks (`app/chunking.py`, 900 characters with 150 overlap by default).
-3. Embed the chunks with Ollama (`nomic-embed-text` by default).
+3. Embed the chunks with Ollama (`qwen3-embedding:0.6b` by default).
 4. Store chunks with metadata (document id, file name, location, chunk index, upload time) in the Chroma collection `documents-<embedding-model>`, and keep the original in `data/uploads/<doc_id>/`.

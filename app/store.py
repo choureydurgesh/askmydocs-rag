@@ -15,6 +15,8 @@ import chromadb
 from app.chunking import chunk_text
 from app.config import Settings
 from app.loaders import load_document
+from app.rerank import Reranker, make_reranker
+from app.search import BM25Index, reciprocal_rank_fusion
 
 
 class Embedder(Protocol):
@@ -64,9 +66,11 @@ def _collection_name(base: str, embed_model: str) -> str:
 
 
 class DocumentStore:
-    def __init__(self, settings: Settings, embedder: Embedder, client=None):
+    def __init__(self, settings: Settings, embedder: Embedder, client=None, reranker: Reranker | None | str = "auto"):
         self.settings = settings
         self.embedder = embedder
+        # "auto" builds the reranker from settings; tests pass None or a fake.
+        self.reranker = make_reranker(settings) if reranker == "auto" else reranker
         settings.db_dir.mkdir(parents=True, exist_ok=True)
         settings.uploads_dir.mkdir(parents=True, exist_ok=True)
         self.client = client or chromadb.PersistentClient(path=str(settings.db_dir))
@@ -76,6 +80,8 @@ class DocumentStore:
             metadata={"hnsw:space": "cosine"},
         )
         self._lock = threading.Lock()
+        # Keyword index and chunk texts, built on the first search and dropped whenever the index changes.
+        self._keyword: tuple[BM25Index, dict[str, tuple[str, dict]]] | None = None
 
     # -- reading ------------------------------------------------------------
 
@@ -111,29 +117,75 @@ class DocumentStore:
         result = self.collection.get(where={"filename": filename}, include=["metadatas"])
         return sorted({m["doc_id"] for m in result["metadatas"] or []})
 
+    def _keyword_index(self) -> tuple[BM25Index, dict[str, tuple[str, dict]]]:
+        keyword = self._keyword
+        if keyword is None:
+            with self._lock:
+                if self._keyword is None:
+                    result = self.collection.get(include=["documents", "metadatas"])
+                    ids, texts, metas = result["ids"], result["documents"] or [], result["metadatas"] or []
+                    index = BM25Index(ids, texts, [m["doc_id"] for m in metas])
+                    self._keyword = (index, {i: (t, m) for i, t, m in zip(ids, texts, metas)})
+                keyword = self._keyword
+        return keyword
+
     def search(self, query: str, top_k: int, doc_ids: list[str] | None = None) -> list[Hit]:
+        """Find the passages that best answer ``query``.
+
+        1. Vector search (meaning) and, if enabled, BM25 keyword search (exact words) each
+           return ``settings.candidates`` passages.
+        2. The two lists are merged with reciprocal rank fusion.
+        3. If a reranker is available, it re-scores the merged candidates.
+        The best ``top_k`` are returned. ``Hit.score`` is the score of the last step used.
+        """
         total = self.collection.count()
         if total == 0 or not query.strip():
             return []
         where = None
         if doc_ids:
             where = {"doc_id": doc_ids[0]} if len(doc_ids) == 1 else {"doc_id": {"$in": list(doc_ids)}}
+        hybrid = self.settings.hybrid_search
+        pool = max(top_k, self.settings.candidates) if (hybrid or self.reranker) else top_k
+
         [vector] = self.embedder.embed([query], kind="query")
         result = self.collection.query(
             query_embeddings=[vector],
-            n_results=min(top_k, total),
+            n_results=min(pool, total),
             where=where,
             include=["documents", "metadatas", "distances"],
         )
+        chunks: dict[str, tuple[str, dict]] = {}
+        ranked: list[tuple[str, float]] = []
+        for chunk_id, text, meta, distance in zip(
+            result["ids"][0], result["documents"][0], result["metadatas"][0], result["distances"][0]
+        ):
+            chunks[chunk_id] = (text, meta)
+            ranked.append((chunk_id, 1.0 - float(distance)))
+
+        if hybrid:
+            index, all_chunks = self._keyword_index()
+            keyword_ids = [chunk_id for chunk_id, _ in index.search(query, pool, doc_ids)]
+            for chunk_id in keyword_ids:
+                if chunk_id not in chunks and chunk_id in all_chunks:
+                    chunks[chunk_id] = all_chunks[chunk_id]
+            ranked = reciprocal_rank_fusion([[i for i, _ in ranked], keyword_ids])
+            ranked = [(i, s) for i, s in ranked if i in chunks][:pool]
+
+        if self.reranker and len(ranked) > 1:
+            scores = self.reranker.score(query, [chunks[i][0] for i, _ in ranked])
+            if scores is not None:
+                ranked = sorted(zip([i for i, _ in ranked], scores), key=lambda item: item[1], reverse=True)
+
         hits = []
-        for text, meta, distance in zip(result["documents"][0], result["metadatas"][0], result["distances"][0]):
+        for chunk_id, score in ranked[:top_k]:
+            text, meta = chunks[chunk_id]
             hits.append(Hit(
                 text=text,
                 doc_id=meta["doc_id"],
                 filename=meta["filename"],
                 location=meta.get("location", ""),
                 chunk_index=int(meta["chunk_index"]),
-                score=round(1.0 - float(distance), 4),
+                score=round(float(score), 4),
             ))
         return hits
 
@@ -182,6 +234,7 @@ class DocumentStore:
                 embeddings=vectors,
                 metadatas=metadatas,
             )
+            self._keyword = None
             folder = self.settings.uploads_dir / doc_id
             folder.mkdir(parents=True, exist_ok=True)
             (folder / filename).write_bytes(data)
@@ -203,6 +256,7 @@ class DocumentStore:
         existing = self.collection.get(where={"doc_id": doc_id}, include=[])["ids"]
         if existing:
             self.collection.delete(ids=existing)
+            self._keyword = None
         folder = self.settings.uploads_dir / doc_id
         if folder.is_dir():
             shutil.rmtree(folder)

@@ -29,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     settings = get_settings()
-    store = DocumentStore(settings, OllamaClient(settings))
+    store = DocumentStore(settings, OllamaClient(settings), reranker=None)
     folder = settings.uploads_dir if args.reindex else Path(args.folder)
     files = find_files(folder)
     if not files:

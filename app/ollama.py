@@ -9,6 +9,9 @@ import requests
 from app.config import Settings
 
 
+QWEN3_EMBED_TASK = "Given a question, retrieve passages from the user's documents that answer it"
+
+
 class OllamaError(RuntimeError):
     """Ollama is unreachable or rejected the request. The message is shown to the user."""
 
@@ -43,9 +46,13 @@ class OllamaClient:
         return response
 
     def _prefix(self, kind: str) -> str:
+        model = self.settings.embed_model
         # nomic-embed-text is trained with task prefixes and retrieves better with them.
-        if "nomic-embed" in self.settings.embed_model:
+        if "nomic-embed" in model:
             return "search_query: " if kind == "query" else "search_document: "
+        # Qwen3-Embedding expects an instruction on queries only; documents are embedded as they are.
+        if "qwen3-embedding" in model and kind == "query":
+            return f"Instruct: {QWEN3_EMBED_TASK}\nQuery: "
         return ""
 
     # -- public API -----------------------------------------------------------
@@ -55,7 +62,11 @@ class OllamaClient:
         vectors: list[list[float]] = []
         for start in range(0, len(texts), 32):
             batch = [prefix + t for t in texts[start:start + 32]]
-            response = self._post("/api/embed", {"model": self.settings.embed_model, "input": batch})
+            response = self._post("/api/embed", {
+                "model": self.settings.embed_model,
+                "input": batch,
+                "keep_alive": self.settings.keep_alive,
+            })
             vectors.extend(response.json()["embeddings"])
         return vectors
 
@@ -67,12 +78,22 @@ class OllamaClient:
             "model": self.settings.chat_model,
             "messages": messages,
             "stream": True,
+            "think": self.settings.think,
+            "keep_alive": self.settings.keep_alive,
             "options": {
                 "temperature": self.settings.temperature,
                 "num_predict": self.settings.max_answer_tokens,
+                "num_ctx": self.settings.num_ctx,
             },
         }
-        response = self._post("/api/chat", payload, stream=True)
+        try:
+            response = self._post("/api/chat", payload, stream=True)
+        except OllamaError as exc:
+            # Models without a reasoning mode (e.g. qwen2.5) may reject the "think" field.
+            if "think" not in str(exc).lower():
+                raise
+            payload = {key: value for key, value in payload.items() if key != "think"}
+            response = self._post("/api/chat", payload, stream=True)
         with response:
             for line in response.iter_lines():
                 if not line:
@@ -80,6 +101,7 @@ class OllamaClient:
                 data = json.loads(line)
                 if data.get("error"):
                     raise OllamaError(f"Ollama error: {data['error']}")
+                # Only the answer is streamed; any "thinking" text is left out.
                 piece = data.get("message", {}).get("content", "")
                 if piece:
                     yield piece
